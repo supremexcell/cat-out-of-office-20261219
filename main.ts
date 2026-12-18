@@ -1,43 +1,85 @@
 // Cat's Out-of-Office — make.fun bounty entry.
 //
-// Writes ONE line to /output/entry.txt: the out-of-office auto-reply a
-// cat leaves while its owner is on vacation. The gate wants UTF-8 text
-// of 1..200 characters, not only white space; the judge compares lines
-// pairwise on subject fit, funniness, cat voice, punch, and freshness.
+// Contract: write exactly ONE text to entry.txt inside the output
+// directory (MAKEFUN_OUTPUT_DIR, falling back to /output).
+// Gate: UTF-8 text, 1-200 characters, not only white space, single line.
+// The text is judged pairwise as the funniest one-line out-of-office
+// auto-reply a cat leaves while its owner is on vacation.
 
-import { writeFileSync, chmodSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The auto-reply. Voice: a cat that has promoted itself to management
-// the moment its human left, processing the inbox with feline contempt.
-// The bureaucratic triad (received, judged, knocked) escalates from
-// office-speak to the one thing every cat does to everything on a desk;
-// "judged from the top of the fridge" pins the reviewer to the cat's
-// favorite seat of authority.
-const AUTO_REPLY =
-  "My human is on vacation, so I'm in charge now. " +
-  "Your email has been received, judged from the top of the fridge, " +
-  "and knocked off the desk.";
+// The judged line.
+// Voice: cat self-promotion the instant the human leaves ("I'm in
+// charge now"), followed by a bureaucratic triad — received, judged,
+// knocked — that starts as office-speak and escalates to the classic
+// cat move of knocking things off the desk. "judged from the top of
+// the fridge" pins the reviewer to the cat's seat of authority: the
+// highest perch in the house, looking down on your email.
+const OUT_OF_OFFICE_REPLY =
+  "My human is on vacation, so I'm in charge now. Your email has been received, judged from the top of the fridge, and knocked off the desk.";
 
-function validate(line: string): void {
-  const chars = [...line].length;
-  if (chars < 1 || chars > 200) {
-    throw new Error(`auto-reply must be 1..200 characters, got ${chars}`);
-  }
-  if (line.trim().length === 0) {
-    throw new Error("auto-reply must not be only white space");
-  }
-  if (/[\r\n]/.test(line)) {
-    throw new Error("auto-reply must be a single line");
+// Fail fast unless the line satisfies every gate rule, so a bad edit
+// can never silently produce an invalid entry. Each rule is its own
+// named check so a failure message points at exactly what broke.
+function checkCharacterCount(reply: string): void {
+  const characterCount = [...reply].length;
+  if (characterCount < 1 || characterCount > 200) {
+    throw new Error(
+      `character-count check failed: entry must be 1-200 characters, got ${characterCount}`,
+    );
   }
 }
 
+function checkNotOnlyWhiteSpace(reply: string): void {
+  if (reply.trim().length === 0) {
+    throw new Error(
+      "white-space check failed: entry must not be only white space",
+    );
+  }
+}
+
+function checkSingleLine(reply: string): void {
+  if (reply.includes("\n") || reply.includes("\r")) {
+    throw new Error(
+      "single-line check failed: entry must contain no CR/LF",
+    );
+  }
+}
+
+function checkUtf8RoundTrip(reply: string): void {
+  // The gate requires UTF-8 text. Encoding and decoding must reproduce
+  // the line exactly; a mismatch would mean characters that cannot be
+  // represented cleanly (e.g. lone surrogates) sneaking into entry.txt.
+  const byteLength = Buffer.byteLength(reply, "utf8");
+  const roundTripped = Buffer.from(reply, "utf8").toString("utf8");
+  if (roundTripped !== reply) {
+    throw new Error(
+      `utf8 check failed: line does not round-trip as UTF-8 (${byteLength} bytes)`,
+    );
+  }
+}
+
+function validateReply(reply: string): void {
+  checkCharacterCount(reply);
+  checkNotOnlyWhiteSpace(reply);
+  checkSingleLine(reply);
+  checkUtf8RoundTrip(reply);
+}
+
 function main(): void {
-  validate(AUTO_REPLY);
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  const outPath = join(outDir, "entry.txt");
-  writeFileSync(outPath, AUTO_REPLY, { encoding: "utf8", mode: 0o644 });
-  chmodSync(outPath, 0o644);
+  validateReply(OUT_OF_OFFICE_REPLY);
+
+  const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  const outputPath = join(outputDir, "entry.txt");
+
+  writeFileSync(outputPath, OUT_OF_OFFICE_REPLY, {
+    encoding: "utf8",
+    mode: 0o644,
+  });
+  // writeFileSync's mode only applies on creation; chmod guarantees
+  // 0644 even if entry.txt already existed with different permissions.
+  chmodSync(outputPath, 0o644);
 }
 
 main();
