@@ -9,24 +9,25 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The judged line.
-// Voice: cat self-promotion the instant the human leaves ("I'm in
-// charge now"), followed by a bureaucratic triad — received, judged,
-// knocked — that starts as office-speak and escalates to the classic
-// cat move of knocking things off the desk. "judged from the top of
-// the fridge" pins the reviewer to the cat's seat of authority: the
-// highest perch in the house, looking down on your email.
+// The judged line (v2).
+// Voice: a formal out-of-office header, then the cat's chain of
+// command. Messages are reviewed from the sunny spot by the window
+// (the cat's real office), and emergencies are delegated to the
+// houseplant — with the payoff that the houseplant outranks the
+// sender. Bureaucratic form colliding with feline priorities.
 const OUT_OF_OFFICE_REPLY =
-  "My human is on vacation, so I'm in charge now. Your email has been received, judged from the top of the fridge, and knocked off the desk.";
+  "Out of office: my human is away, so I am in charge. All messages will be reviewed from the sunny spot by the window. Emergencies: please contact the houseplant. He outranks you.";
 
 // Fail fast unless the line satisfies every gate rule, so a bad edit
 // can never silently produce an invalid entry. Each rule is its own
 // named check so a failure message points at exactly what broke.
+const MAX_REPLY_CHARS = 200;
+
 function checkCharacterCount(reply: string): void {
   const characterCount = [...reply].length;
-  if (characterCount < 1 || characterCount > 200) {
+  if (characterCount < 1 || characterCount > MAX_REPLY_CHARS) {
     throw new Error(
-      `character-count check failed: entry must be 1-200 characters, got ${characterCount}`,
+      `character-count check failed: entry must be 1-${MAX_REPLY_CHARS} characters, got ${characterCount}`,
     );
   }
 }
